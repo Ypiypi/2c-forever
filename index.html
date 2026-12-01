@@ -3,9 +3,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>2C Forever - 14 $TRUMP</title>
+
+<title>2C Forever</title>
 
 <style>
+
 *{
     margin:0;
     padding:0;
@@ -13,18 +15,18 @@
 }
 
 body{
+    background:#000;
     min-height:100vh;
     display:flex;
     justify-content:center;
     align-items:center;
-    background:#000;
     font-family:Arial, Helvetica, sans-serif;
 }
 
 .carte{
     position:relative;
-    max-width:1200px;
-    width:95%;
+    width:100%;
+    max-width:1400px;
 }
 
 .carte img{
@@ -40,57 +42,78 @@ body{
     transform:translateX(-50%);
     width:90%;
     text-align:center;
+
     padding:20px;
-    border-radius:15px;
+
     background:rgba(0,0,0,0.55);
-    backdrop-filter:blur(8px);
+    backdrop-filter:blur(10px);
+
+    border-radius:20px;
 }
 
 .titre{
-    color:#ffffff;
+    color:white;
     font-size:1.4rem;
     margin-bottom:10px;
-    text-shadow:0 0 10px #000;
 }
 
 .montant{
-    color:#ffd700;
+    color:#FFD700;
+
     font-size:3rem;
     font-weight:bold;
+
     text-shadow:
-        0 0 10px #ffd700,
-        0 0 20px #ffd700;
+        0 0 10px #FFD700,
+        0 0 20px #FFD700,
+        0 0 30px #FFD700;
+}
+
+.variation{
+    margin-top:10px;
+    font-size:1.5rem;
+    font-weight:bold;
+}
+
+.hausse{
+    color:#22c55e;
+}
+
+.baisse{
+    color:#ef4444;
 }
 
 .details{
-    color:#ffffff;
+    color:white;
     margin-top:10px;
-    font-size:1rem;
+    line-height:1.6;
 }
 
 .status{
-    margin-top:8px;
     color:#cbd5e1;
-    font-size:0.9rem;
+    margin-top:10px;
+    font-size:0.85rem;
 }
 
-@media (max-width:768px){
+@media(max-width:768px){
 
     .montant{
         font-size:2rem;
     }
 
+    .variation{
+        font-size:1.1rem;
+    }
+
     .titre{
         font-size:1rem;
     }
-
-    .details{
-        font-size:0.85rem;
-    }
 }
+
 </style>
 
 </head>
+
 <body>
 
 <div class="carte">
@@ -107,9 +130,14 @@ body{
             Chargement...
         </div>
 
-        <div id="details" class="details"></div>
+        <div id="variation" class="variation">
+        </div>
 
-        <div id="status" class="status"></div>
+        <div id="details" class="details">
+        </div>
+
+        <div id="status" class="status">
+        </div>
 
     </div>
 
@@ -130,30 +158,48 @@ async function actualiserPrix() {
             `https://api.dexscreener.com/latest/dex/tokens/${TOKEN_ADDRESS}`
         );
 
-        if (!response.ok) {
-            throw new Error(`HTTP ${response.status}`);
+        if(!response.ok){
+            throw new Error(
+                `Erreur HTTP ${response.status}`
+            );
         }
 
         const data = await response.json();
 
-        if (!data.pairs || data.pairs.length === 0) {
-            throw new Error("Aucune paire trouvée");
+        if(
+            !data.pairs ||
+            data.pairs.length === 0
+        ){
+            throw new Error(
+                "Aucune donnée reçue"
+            );
         }
 
         const paire =
             data.pairs.sort(
-                (a,b) =>
-                (b.liquidity?.usd || 0) -
+                (a,b)=>
+                (b.liquidity?.usd || 0)
+                -
                 (a.liquidity?.usd || 0)
             )[0];
 
         const prixTrump =
-            parseFloat(paire.priceUsd);
+            Number(paire.priceUsd);
 
         const total =
             prixTrump * QUANTITE;
 
-        document.getElementById("montant").textContent =
+        const variation24h =
+            Number(
+                paire.priceChange?.h24 || 0
+            );
+
+        const gainPerteUSD =
+            total * variation24h / 100;
+
+        document.getElementById(
+            "montant"
+        ).textContent =
             total.toLocaleString(
                 "fr-FR",
                 {
@@ -162,27 +208,76 @@ async function actualiserPrix() {
                 }
             );
 
-        document.getElementById("details").innerHTML =
-            `${QUANTITE} × ${prixTrump.toFixed(4)} $TRUMP`;
+        const variation =
+            document.getElementById(
+                "variation"
+            );
 
-        document.getElementById("status").textContent =
-            `Mise à jour : ${new Date().toLocaleTimeString("fr-FR")}`;
+        variation.textContent =
+            (variation24h >= 0
+                ? "▲ +"
+                : "▼ ")
+            +
+            variation24h.toFixed(2)
+            +
+            "% sur 24h";
+
+        variation.className =
+            variation24h >= 0
+            ? "variation hausse"
+            : "variation baisse";
+
+        document.getElementById(
+            "details"
+        ).innerHTML =
+
+            `Prix du TRUMP : ${prixTrump.toFixed(4)} $<br>
+             Quantité : ${QUANTITE}<br>
+             ${gainPerteUSD >= 0 ? 'Gain' : 'Perte'} estimé(e) sur 24h :
+             ${gainPerteUSD.toFixed(2)} $`;
+
+        document.getElementById(
+            "status"
+        ).textContent =
+
+            "Dernière mise à jour : "
+            +
+            new Date()
+            .toLocaleTimeString(
+                "fr-FR"
+            );
 
     }
+
     catch(error){
 
-        document.getElementById("montant").textContent =
+        console.error(error);
+
+        document.getElementById(
+            "montant"
+        ).textContent =
             "Erreur";
 
-        document.getElementById("details").textContent =
-            error.message;
+        document.getElementById(
+            "variation"
+        ).textContent =
+            "";
 
-        console.error(error);
+        document.getElementById(
+            "details"
+        ).textContent =
+            error.message;
     }
 }
 
 actualiserPrix();
-setInterval(actualiserPrix, 30000);
+
+/* rafraîchissement toutes les 30 secondes */
+
+setInterval(
+    actualiserPrix,
+    30000
+);
 
 </script>
 
