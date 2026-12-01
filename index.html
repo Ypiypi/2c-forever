@@ -7,7 +7,6 @@
 <title>2C Forever</title>
 
 <style>
-
 *{
     margin:0;
     padding:0;
@@ -42,12 +41,9 @@ body{
     transform:translateX(-50%);
     width:90%;
     text-align:center;
-
     padding:20px;
-
     background:rgba(0,0,0,0.55);
     backdrop-filter:blur(10px);
-
     border-radius:20px;
 }
 
@@ -59,10 +55,8 @@ body{
 
 .montant{
     color:#FFD700;
-
     font-size:3rem;
     font-weight:bold;
-
     text-shadow:
         0 0 10px #FFD700,
         0 0 20px #FFD700,
@@ -81,6 +75,12 @@ body{
 
 .baisse{
     color:#ef4444;
+}
+
+.gain-absolu{
+    margin-top:10px;
+    font-size:1.3rem;
+    font-weight:bold;
 }
 
 .details{
@@ -105,13 +105,15 @@ body{
         font-size:1.1rem;
     }
 
+    .gain-absolu{
+        font-size:1rem;
+    }
+
     .titre{
         font-size:1rem;
     }
 }
-
 </style>
-
 </head>
 
 <body>
@@ -130,14 +132,13 @@ body{
             Chargement...
         </div>
 
-        <div id="variation" class="variation">
-        </div>
+        <div id="variation" class="variation"></div>
 
-        <div id="details" class="details">
-        </div>
+        <div id="gainAbsolu" class="gain-absolu"></div>
 
-        <div id="status" class="status">
-        </div>
+        <div id="details" class="details"></div>
+
+        <div id="status" class="status"></div>
 
     </div>
 
@@ -150,29 +151,28 @@ const TOKEN_ADDRESS =
 
 const QUANTITE = 14;
 
-async function actualiserPrix() {
+/*
+ Prix d'achat unitaire du TRUMP
+ le 29/11/2026
+*/
+const PRIX_ACHAT = 0.7097;
 
-    try {
+async function actualiserPrix(){
+
+    try{
 
         const response = await fetch(
             `https://api.dexscreener.com/latest/dex/tokens/${TOKEN_ADDRESS}`
         );
 
         if(!response.ok){
-            throw new Error(
-                `Erreur HTTP ${response.status}`
-            );
+            throw new Error(`Erreur HTTP ${response.status}`);
         }
 
         const data = await response.json();
 
-        if(
-            !data.pairs ||
-            data.pairs.length === 0
-        ){
-            throw new Error(
-                "Aucune donnée reçue"
-            );
+        if(!data.pairs || data.pairs.length === 0){
+            throw new Error("Aucune donnée reçue");
         }
 
         const paire =
@@ -183,23 +183,20 @@ async function actualiserPrix() {
                 (a.liquidity?.usd || 0)
             )[0];
 
-        const prixTrump =
-            Number(paire.priceUsd);
+        const prixTrump = Number(paire.priceUsd);
 
-        const total =
-            prixTrump * QUANTITE;
+        const total = prixTrump * QUANTITE;
 
         const variation24h =
-            Number(
-                paire.priceChange?.h24 || 0
-            );
+            Number(paire.priceChange?.h24 || 0);
 
         const gainPerteUSD =
             total * variation24h / 100;
 
-        document.getElementById(
-            "montant"
-        ).textContent =
+        const gainAbsolu =
+            (prixTrump - PRIX_ACHAT) * QUANTITE;
+
+        document.getElementById("montant").textContent =
             total.toLocaleString(
                 "fr-FR",
                 {
@@ -209,70 +206,63 @@ async function actualiserPrix() {
             );
 
         const variation =
-            document.getElementById(
-                "variation"
-            );
+            document.getElementById("variation");
 
         variation.textContent =
-            (variation24h >= 0
-                ? "▲ +"
-                : "▼ ")
-            +
-            variation24h.toFixed(2)
-            +
-            "% sur 24h";
+            (variation24h >= 0 ? "▲ +" : "▼ ")
+            + variation24h.toFixed(2)
+            + "% sur 24 h";
 
         variation.className =
             variation24h >= 0
             ? "variation hausse"
             : "variation baisse";
 
-        document.getElementById(
-            "details"
-        ).innerHTML =
+        const gainElt =
+            document.getElementById("gainAbsolu");
 
-            `Prix du TRUMP : ${prixTrump.toFixed(4)} $<br>
-             Quantité : ${QUANTITE}<br>
-             ${gainPerteUSD >= 0 ? 'Gain' : 'Perte'} estimé(e) sur 24h :
-             ${gainPerteUSD.toFixed(2)} $`;
+        gainElt.innerHTML =
+            `Gain depuis le 29/11/2026 : ${
+                gainAbsolu >= 0 ? "+" : ""
+            }${gainAbsolu.toFixed(2)} $`;
 
-        document.getElementById(
-            "status"
-        ).textContent =
+        gainElt.style.color =
+            gainAbsolu >= 0
+            ? "#22c55e"
+            : "#ef4444";
 
+        document.getElementById("details").innerHTML =
+            `
+            Prix actuel : ${prixTrump.toFixed(4)} $TRUMP<br>
+            Quantité : ${QUANTITE}<br>
+            ${gainPerteUSD >= 0 ? "Gain" : "Perte"} 24 h :
+            ${gainPerteUSD.toFixed(2)} $
+            `;
+
+        document.getElementById("status").textContent =
             "Dernière mise à jour : "
-            +
-            new Date()
-            .toLocaleTimeString(
-                "fr-FR"
-            );
+            + new Date().toLocaleTimeString("fr-FR");
 
     }
-
     catch(error){
 
         console.error(error);
 
-        document.getElementById(
-            "montant"
-        ).textContent =
+        document.getElementById("montant").textContent =
             "Erreur";
 
-        document.getElementById(
-            "variation"
-        ).textContent =
+        document.getElementById("variation").textContent =
             "";
 
-        document.getElementById(
-            "details"
-        ).textContent =
+        document.getElementById("gainAbsolu").textContent =
+            "";
+
+        document.getElementById("details").textContent =
             error.message;
     }
 }
 
 actualiserPrix();
-
-/* rafraîchissement toutes les 30 secondes */
 
 setInterval(
     actualiserPrix,
